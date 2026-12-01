@@ -614,6 +614,9 @@ export class RoutingService {
       trafficAware: request.trafficAware,
       language: request.language ?? 'he',
       avoidTolls: request.avoidTolls ?? false,
+      ...(request.originHeadingDegrees != null
+        ? { originHeadingDegrees: request.originHeadingDegrees }
+        : {}),
       ...(bakedZones ? { bakedZones } : {}),
     };
   }

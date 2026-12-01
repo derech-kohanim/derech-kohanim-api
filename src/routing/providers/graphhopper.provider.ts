@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import type { DraftManeuver } from '../../common/maneuver';
+import type { LatLng } from '@shared';
 import { config } from '../../config';
 import { bakedProfileName, tollBlockingModel, zoneBlockingModel } from '../baked-profiles';
 import { type PathDetail, toSpeedLimits, toWayIds } from './graphhopper-details';
@@ -70,6 +71,23 @@ export class GraphHopperUnavailableError extends Error {
 
 /** Statuses a container that is starting, restarting or swapping graphs answers with. */
 const UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
+
+/**
+ * Up to this straight-line distance to the destination a reroute with a heading runs in
+ * flexible mode (GraphHopper ignores headings in speed mode). Beyond it the flexible search
+ * over the country graph gets slow, so the heading is dropped instead.
+ */
+const HEADING_MAX_FLEXIBLE_METERS = 40_000;
+
+/** Great-circle distance in metres. */
+function straightLineMeters(a: LatLng, b: LatLng): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
 
 /**
  * GraphHopper provider - the only engine here whose avoidance we express ourselves, and the
@@ -283,6 +301,22 @@ export class GraphHopperProvider implements RoutingProvider {
       this.logger.debug(
         'trafficAware requested but GraphHopper has no live traffic - free-flow times.',
       );
+    }
+
+    // A reroute while driving carries the direction of travel. GraphHopper honours a heading
+    // only outside speed mode, so on a prepared (speed mode) profile it is sent only for a
+    // nearby destination, where the flexible search stays fast; a far reroute keeps speed mode
+    // and its usual start.
+    const heading = request.originHeadingDegrees;
+    if (heading != null && !walking) {
+      const flexible = body['ch.disable'] === true;
+      if (flexible || straightLineMeters(origin, destination) <= HEADING_MAX_FLEXIBLE_METERS) {
+        body['ch.disable'] = true;
+        body.headings = [Math.round(heading) % 360];
+        note = [note, `heading ${Math.round(heading)}`].filter(Boolean).join('; ');
+      } else {
+        note = [note, 'heading skipped (far destination, speed mode)'].filter(Boolean).join('; ');
+      }
     }
 
     return { body, note };

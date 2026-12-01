@@ -23,6 +23,7 @@ import {
   GraphHopperUnavailableError,
 } from '../src/routing/providers/graphhopper.provider';
 import { HybridProvider } from '../src/routing/providers/hybrid.provider';
+import { HereProvider } from '../src/routing/providers/here.provider';
 import type { ProviderRouteRequest } from '../src/routing/providers/routing-provider';
 import { parseDirection, parseMaxSpeed } from './import-osm-features';
 import type { GeoJsonPolygon } from '@shared';
@@ -212,6 +213,50 @@ async function hybridBackupChecks(): Promise<void> {
   }
 }
 
-void hybridBackupChecks().then(() => {
+/** A reroute's direction of travel reaches each engine in the form it understands. */
+async function headingChecks(): Promise<void> {
+  const saved = config.graphHopperSelfHosted;
+  config.graphHopperSelfHosted = false;
+  const request = (destination: { lat: number; lng: number }): ProviderRouteRequest => ({
+    origin: { lat: 31.8215, lng: 35.1888 },
+    destination,
+    mode: 'drive',
+    trafficAware: false,
+    avoidAreas: [],
+    language: 'he',
+    originHeadingDegrees: 243.4,
+  });
+  const near = request({ lat: 31.75, lng: 35.19 }); // ~8 km
+  const far = request({ lat: 29.56, lng: 34.95 }); // Eilat
+  try {
+    const gh = Object.create(GraphHopperProvider.prototype) as {
+      buildBody(r: ProviderRouteRequest): Promise<{ body: Record<string, unknown> }>;
+    };
+    await checkAsync('heading: GraphHopper favours it in flexible mode for a near reroute', async () => {
+      const { body } = await gh.buildBody(near);
+      assert.deepEqual(body.headings, [243]);
+      assert.equal(body['ch.disable'], true);
+    });
+    await checkAsync('heading: GraphHopper keeps speed mode for a far reroute', async () => {
+      const { body } = await gh.buildBody(far);
+      assert.equal(body.headings, undefined);
+      assert.equal(body['ch.disable'], undefined);
+    });
+    await checkAsync('heading: HERE gets it as the origin course', async () => {
+      const here = Object.create(HereProvider.prototype) as {
+        buildUrl(r: ProviderRouteRequest, usePolygons: boolean): string;
+      };
+      assert.match(here.buildUrl(near, true), /origin=31\.821500,35\.188800;course=243&/);
+      assert.doesNotMatch(
+        here.buildUrl({ ...near, originHeadingDegrees: undefined }, true),
+        /course=/,
+      );
+    });
+  } finally {
+    config.graphHopperSelfHosted = saved;
+  }
+}
+
+void hybridBackupChecks().then(headingChecks).then(() => {
   process.stdout.write(`\n${passed} passed - PASS\n`);
 });

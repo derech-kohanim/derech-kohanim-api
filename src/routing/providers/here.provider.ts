@@ -128,7 +128,10 @@ export class HereProvider implements RoutingProvider {
     // Built by hand (not URLSearchParams) so the `avoid[areas]` bracket syntax survives.
     const params: string[] = [
       `transportMode=${mode === 'walk' ? 'pedestrian' : 'car'}`,
-      `origin=${this.point(origin)}`,
+      // `course` makes HERE leave the origin in the driving direction (a reroute mid-drive).
+      `origin=${this.point(origin)}${
+        request.originHeadingDegrees != null ? `;course=${Math.round(request.originHeadingDegrees) % 360}` : ''
+      }`,
       `destination=${this.point(destination)}`,
       `return=${encodeURIComponent('polyline,summary,actions,instructions')}`,
       'routingMode=fast',

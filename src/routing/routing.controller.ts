@@ -56,6 +56,7 @@ export class RoutingController {
       avoidTolls: body.avoidTolls ?? false,
       avoidDangerZones: body.avoidDangerZones ?? true,
       includeUnavoided: body.includeUnavoided ?? false,
+      originHeadingDegrees: body.originHeadingDegrees,
     };
 
     try {

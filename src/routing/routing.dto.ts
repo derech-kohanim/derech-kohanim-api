@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsOptional, ValidateNested } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, Max, Min, ValidateNested } from 'class-validator';
 
 import { LANGUAGES, LatLngDto, ROUTING_ENGINES, STRINGENCY_VALUES, TRAVEL_MODES } from '../common/dto';
 import type { Language, RoutingEngine, Stringency, TravelMode } from '@shared';
@@ -71,4 +71,18 @@ export class RouteRequestDto {
   @IsOptional()
   @IsBoolean()
   includeUnavoided?: boolean;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 360,
+    example: 243,
+    description:
+      'Direction of travel at the origin, degrees clockwise from north. Sent on a reroute ' +
+      'while driving so the route does not start on the opposite carriageway with a U-turn.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  originHeadingDegrees?: number;
 }

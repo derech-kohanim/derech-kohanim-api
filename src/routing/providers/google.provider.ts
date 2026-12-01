@@ -169,7 +169,7 @@ export class GoogleProvider implements RoutingProvider {
     const isDrive = mode === 'drive';
 
     const body: Record<string, unknown> = {
-      origin: this.waypoint(origin),
+      origin: this.waypoint(origin, request.originHeadingDegrees),
       destination: this.waypoint(destination),
       travelMode: isDrive ? 'DRIVE' : 'WALK',
       // Alternatives are only offered on a plain origin-to-destination request; Google
@@ -206,8 +206,14 @@ export class GoogleProvider implements RoutingProvider {
     return body;
   }
 
-  private waypoint(point: LatLng): Record<string, unknown> {
-    return { location: { latLng: { latitude: point.lat, longitude: point.lng } } };
+  /** A waypoint; [heading] (degrees from north) makes Google leave it in that direction. */
+  private waypoint(point: LatLng, heading?: number): Record<string, unknown> {
+    return {
+      location: {
+        latLng: { latitude: point.lat, longitude: point.lng },
+        ...(heading != null ? { heading: Math.round(heading) % 360 } : {}),
+      },
+    };
   }
 
   private toProviderResponse(route: GoogleRoute): ProviderRouteResponse {

@@ -23,6 +23,12 @@ export interface ProviderRouteRequest {
   /** Avoid toll roads. Ignored by providers that cannot express it. */
   avoidTolls?: boolean;
   /**
+   * Direction of travel at the origin (degrees from north), on a reroute while driving. The
+   * provider should start the route in this direction rather than on the opposite
+   * carriageway. Ignored by providers that cannot express it.
+   */
+  originHeadingDegrees?: number;
+  /**
    * How many ALTERNATIVE routes to request beyond the primary one, for `computeRoutes`.
    * 0 (or absent) means just the primary. Ignored by `computeRoute`.
    */
